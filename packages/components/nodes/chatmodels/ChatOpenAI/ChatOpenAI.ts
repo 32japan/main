@@ -45,7 +45,7 @@ class ChatOpenAI_ChatModels implements INode {
                 name: 'modelName',
                 type: 'asyncOptions',
                 loadMethod: 'listModels',
-                default: 'gpt-4o-mini'
+                default: 'gpt-6-luna'
             },
             {
                 label: 'Temperature',
@@ -263,7 +263,8 @@ class ChatOpenAI_ChatModels implements INode {
         }
         if (strictToolCalling) obj.supportsStrictToolCalling = strictToolCalling
 
-        if (isReasoningModelOpenAI(modelName)) {
+        const isGpt6 = modelName.startsWith('gpt-6')
+        if (isReasoningModelOpenAI(modelName) || isGpt6) {
             delete obj.temperature
             delete obj.stop
             const reasoning: OpenAIClient.Reasoning = {}
@@ -274,6 +275,13 @@ class ChatOpenAI_ChatModels implements INode {
                 reasoning.summary = reasoningSummary
             }
             obj.reasoning = reasoning
+            // GPT-6 models reject sampling params and need the Responses API for tool calling.
+            // The pinned @langchain/openai doesn't recognise them as reasoning models, so pass reasoning explicitly.
+            if (isGpt6) {
+                delete obj.topP
+                obj.useResponsesApi = true
+                if (Object.keys(reasoning).length) obj.modelKwargs = { reasoning }
+            }
         }
 
         let parsedBaseOptions: any | undefined = undefined
